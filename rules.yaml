@@ -1,0 +1,40 @@
+# Ridgeline approval policy as configuration (source: approval_rules.md).
+# The engine reads every threshold from here; nothing is hard-coded.
+
+now: "2026-10-12T09:30:00-05:00"   # fixed clock for the sample drafts; remove to use the wall clock
+timezone: America/Chicago
+
+pricing:
+  # Rule 3-4: contract price if valid today, else list price (flag when a contract price expired).
+  flag_expired_contract: true
+
+specialist_review:
+  min_extraction_confidence: 0.85   # rule 8: flag lines below this
+  flag_out_of_stock_everywhere: true   # rule 9
+  flag_stock_not_found: true           # rule 9
+  max_stock_age_hours: 24              # rule 10
+  max_export_age_hours: 36             # rule 10
+
+# Rules 6-7. Tiers are evaluated top to bottom and the FIRST match wins.
+# Conditions: discount_gt / discount_gte (effective discount, 0..1) and net_total_gt / net_total_gte.
+# Keys in one condition are AND-ed. Use any: [...] / all: [...] to combine. `when: {}` always matches.
+# Approver: pick by role; match is customer_region (approver region == customer region) or
+# prepared_by (the specialist who prepared the draft, if they hold the role).
+approval_tiers:
+  - name: vp
+    when: { discount_gt: 0.25 }
+    approver: { role: vp_sales }
+  - name: regional_manager
+    when:
+      any:
+        - { discount_gt: 0.15 }
+        - { net_total_gte: 25000 }
+    approver: { role: regional_manager, match: customer_region }
+  - name: specialist_only
+    when: {}
+    approver: { role: quote_specialist, match: prepared_by }
+
+route_to_backup_when_out_of_office: true   # rule 7
+
+duplicates:
+  window_hours: 24                   # rule 11
